@@ -39,6 +39,11 @@ export class AuthService {
         throw new Error('Failed to create user with Supabase');
       }
 
+      // Check if user already exists in Supabase (identities array is empty)
+      if (user.identities && user.identities.length === 0) {
+        throw new Error('An account with this email already exists. Please switch to the Sign In tab.');
+      }
+
       const authUser: AuthUser = {
         id: user.id,
         email: user.email || email,
@@ -62,7 +67,7 @@ export class AuthService {
 
     const existingUser = db.users.find((u) => u.email.toLowerCase() === email);
     if (existingUser) {
-      throw new Error('An account with this email already exists');
+      throw new Error('An account with this email already exists. Please switch to the Sign In tab.');
     }
 
     const { hash, salt } = hashPassword(password);
@@ -117,6 +122,12 @@ export class AuthService {
       });
 
       if (error) {
+        if (error.message.includes('Invalid login credentials')) {
+          throw new Error('Invalid email or password. If you haven\'t created an account yet, please click the Sign Up tab.');
+        }
+        if (error.message.includes('Email not confirmed')) {
+          throw new Error('Please verify your email address via the confirmation link sent by Supabase, or continue in Guest mode.');
+        }
         throw new Error(error.message);
       }
 
@@ -148,12 +159,12 @@ export class AuthService {
 
     const user = db.users.find((u) => u.email.toLowerCase() === email);
     if (!user) {
-      throw new Error('Invalid email or password');
+      throw new Error('Invalid email or password. If you haven\'t created an account yet, please click the Sign Up tab.');
     }
 
     const isValid = verifyPassword(password, user.passwordHash, user.salt);
     if (!isValid) {
-      throw new Error('Invalid email or password');
+      throw new Error('Invalid email or password. Please check your credentials.');
     }
 
     const authUser: AuthUser = {

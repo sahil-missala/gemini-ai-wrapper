@@ -23,8 +23,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch('/api/auth/me');
       if (res.ok) {
-        const data = await res.json();
-        setUser(data.user || null);
+        const text = await res.text();
+        if (text) {
+          try {
+            const data = JSON.parse(text);
+            setUser(data.user || null);
+          } catch {
+            setUser(null);
+          }
+        } else {
+          setUser(null);
+        }
       } else {
         setUser(null);
       }
@@ -46,11 +55,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
       });
-      const data = await res.json();
+
+      const text = await res.text();
+      let data: { success?: boolean; user?: AuthUser; error?: string } = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        return {
+          success: false,
+          error: `Server error (${res.status}): ${text.slice(0, 100) || res.statusText}`,
+        };
+      }
+
       if (!res.ok || !data.success) {
         return { success: false, error: data.error || 'Failed to sign in' };
       }
-      setUser(data.user);
+
+      if (data.user) {
+        setUser(data.user);
+      }
       return { success: true };
     } catch (err: unknown) {
       return {
@@ -67,11 +90,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
       });
-      const data = await res.json();
+
+      const text = await res.text();
+      let data: { success?: boolean; user?: AuthUser; error?: string } = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        return {
+          success: false,
+          error: `Server error (${res.status}): ${text.slice(0, 100) || res.statusText}`,
+        };
+      }
+
       if (!res.ok || !data.success) {
         return { success: false, error: data.error || 'Failed to sign up' };
       }
-      setUser(data.user);
+
+      if (data.user) {
+        setUser(data.user);
+      }
       return { success: true };
     } catch (err: unknown) {
       return {
@@ -84,11 +121,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const loginAsGuest = async () => {
     try {
       const res = await fetch('/api/auth/guest', { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        return { success: false, error: data.error || 'Failed to initialize guest session' };
+      const text = await res.text();
+      let data: { success?: boolean; user?: AuthUser; error?: string } = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        return {
+          success: false,
+          error: `Server error (${res.status}): ${text.slice(0, 100) || res.statusText}`,
+        };
       }
-      setUser(data.user);
+
+      if (!res.ok || !data.success) {
+        return { success: false, error: data.error || 'Failed to start guest session' };
+      }
+
+      if (data.user) {
+        setUser(data.user);
+      }
       return { success: true };
     } catch (err: unknown) {
       return {
